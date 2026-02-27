@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phonics Master - Single File</title>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        /* Custom animations to replace framer-motion */
+        .fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* Custom scrollbar for horizontal nav */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-200 font-sans selection:bg-indigo-500/30">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        // --- Icons (Replaced Lucide-React with SVGs) ---
+        const IconWrapper = ({ children, className, onClick }) => (
+            <svg 
+                xmlns="http://www.w3.org/2000/svg" 
+                width="24" 
+                height="24" 
+                viewBox="0 0 24 24" 
+                fill="none" 
+                stroke="currentColor" 
+                strokeWidth="2" 
+                strokeLinecap="round" 
+                strokeLinejoin="round" 
+                className={className}
+                onClick={onClick}
+            >
+                {children}
+            </svg>
+        );
+
+        const Volume2 = (props) => <IconWrapper {...props}><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /></IconWrapper>;
+        const CheckCircle2 = (props) => <IconWrapper {...props}><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></IconWrapper>;
+        const XCircle = (props) => <IconWrapper {...props}><circle cx="12" cy="12" r="10" /><path d="m15 9-6 6" /><path d="m9 9 6 6" /></IconWrapper>;
+        const ArrowRight = (props) => <IconWrapper {...props}><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></IconWrapper>;
+        const BookOpen = (props) => <IconWrapper {...props}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" /></IconWrapper>;
+        const Brain = (props) => <IconWrapper {...props}><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2Z" /><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2Z" /></IconWrapper>;
+        const Layers = (props) => <IconWrapper {...props}><polygon points="12 2 2 7 12 12 22 7 12 2" /><polyline points="2 17 12 22 22 17" /><polyline points="2 12 12 17 22 12" /></IconWrapper>;
+        const Music = (props) => <IconWrapper {...props}><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></IconWrapper>;
+        const GraduationCap = (props) => <IconWrapper {...props}><path d="M22 10v6M2 10l10-5 10 5-10 5z" /><path d="M6 12v5c3 3 9 3 12 0v-5" /></IconWrapper>;
+        const Edit3 = (props) => <IconWrapper {...props}><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" /></IconWrapper>;
+        const CheckCircle = (props) => <IconWrapper {...props}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></IconWrapper>; // Fallback for ListChecks/CheckCircle2
+        const FileText = (props) => <IconWrapper {...props}><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /><line x1="10" y1="9" x2="8" y2="9" /></IconWrapper>;
+        const Mic = (props) => <IconWrapper {...props}><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" y1="19" x2="12" y2="23" /><line x1="8" y1="23" x2="16" y2="23" /></IconWrapper>;
+
+        // --- Data ---
+        const WORDS = {
+            ir: ["bird", "girl", "shirt", "skirt", "first", "third", "birthday", "circle", "dirty", "thirsty", "sir", "stir", "firm", "whirl", "twirl"],
+            ur: ["turn", "burn", "hurt", "nurse", "purse", "surf", "church", "turtle", "purple", "curtain", "Saturday", "burger", "fur", "curl", "blur", "return"],
+            er: ["her", "term", "fern", "stern", "serve", "service", "person", "perfect", "nervous", "jerk", "herd", "clerk", "verse", "desert"],
+            unstressed: ["teacher", "sister", "brother", "mother", "father", "water", "paper", "letter", "summer", "winter", "dinner", "after", "better", "never"]
+        };
+
+        const ODD_ONE_OUT_DATA = [
+            { words: ["bird", "turn", "her", "star"], answer: "star", reason: "'star' has /ɑː/ (ar), others have /ɜː/." },
+            { words: ["nurse", "hurt", "burn", "fork"], answer: "fork", reason: "'fork' has /ɔː/ (or), others have /ɜː/." },
+            { words: ["girl", "shirt", "first", "door"], answer: "door", reason: "'door' has /ɔː/ (oor), others have /ɜː/." },
+            { words: ["purple", "turtle", "fur", "park"], answer: "park", reason: "'park' has /ɑː/ (ar), others have /ɜː/." },
+            { words: ["term", "fern", "stern", "farm"], answer: "farm", reason: "'farm' has /ɑː/ (ar), others have /ɜː/." },
+            { words: ["sir", "stir", "firm", "fire"], answer: "fire", reason: "'fire' has /aɪ/ (i_e), others have /ɜː/." },
+            { words: ["curl", "surf", "turn", "corn"], answer: "corn", reason: "'corn' has /ɔː/ (or), others have /ɜː/." },
+            { words: ["herd", "serve", "jerk", "hard"], answer: "hard", reason: "'hard' has /ɑː/ (ar), others have /ɜː/." },
+            { words: ["skirt", "dirty", "third", "short"], answer: "short", reason: "'short' has /ɔː/ (or), others have /ɜː/." },
+            { words: ["church", "purse", "burger", "car"], answer: "car", reason: "'car' has /ɑː/ (ar), others have /ɜː/." },
+            { words: ["perfect", "person", "nervous", "party"], answer: "party", reason: "'party' has /ɑː/ (ar), others have /ɜː/." },
+            { words: ["thirsty", "circle", "birthday", "more"], answer: "more", reason: "'more' has /ɔː/ (or), others have /ɜː/." },
+            { words: ["curtain", "Saturday", "turn", "cat"], answer: "cat", reason: "'cat' has /æ/ (a), others have /ɜː/." },
+            { words: ["bird", "girl", "shirt", "bed"], answer: "bed", reason: "'bed' has /e/ (e), others have /ɜː/." },
+            { words: ["fur", "burn", "turn", "fun"], answer: "fun", reason: "'fun' has /ʌ/ (u), others have /ɜː/." },
+            { words: ["her", "term", "fern", "hen"], answer: "hen", reason: "'hen' has /e/ (e), others have /ɜː/." },
+            { words: ["first", "third", "bird", "fist"], answer: "fist", reason: "'fist' has /ɪ/ (i), others have /ɜː/." },
+            { words: ["nurse", "purse", "curse", "nose"], answer: "nose", reason: "'nose' has /əʊ/ (o_e), others have /ɜː/." },
+            { words: ["stir", "sir", "fir", "star"], answer: "star", reason: "'star' has /ɑː/ (ar), others have /ɜː/." },
+            { words: ["burn", "turn", "churn", "barn"], answer: "barn", reason: "'barn' has /ɑː/ (ar), others have /ɜː/." },
+        ];
+
+        const SORT_DATA = [
+            { word: "bird", category: "ir" },
+            { word: "turn", category: "ur" },
+            { word: "her", category: "er" },
+            { word: "shirt", category: "ir" },
+            { word: "nurse", category: "ur" },
+            { word: "term", category: "er" },
+            { word: "girl", category: "ir" },
+            { word: "purple", category: "ur" },
+            { word: "person", category: "er" },
+            { word: "first", category: "ir" },
+            { word: "hurt", category: "ur" },
+            { word: "fern", category: "er" },
+            { word: "skirt", category: "ir" },
+            { word: "burn", category: "ur" },
+            { word: "stern", category: "er" },
+            { word: "third", category: "ir" },
+            { word: "surf", category: "ur" },
+            { word: "serve", category: "er" },
+            { word: "birthday", category: "ir" },
+            { word: "church", category: "ur" },
+        ];
+
+        const SENTENCES = [
+            "The bird is in the tree.",
+            "She has a purple shirt.",
+            "It is her birthday today.",
+            "The nurse helps the sick person.",
+            "Turn left at the church.",
+            "The girl has a new skirt.",
+            "He is the first person in line.",
+            "Do not hurt the turtle.",
+            "The water is dirty.",
+            "I am thirsty for water.",
+            "She has curly hair.",
+            "The cat has soft fur.",
+            "Stir the soup well.",
+            "The term ends in summer.",
+            "A fern is a green plant.",
+            "He is a stern teacher.",
+            "Serve the dinner now.",
+            "The service was perfect.",
+            "I am nervous about the test.",
+            "Don't be a jerk.",
+            "The herd of cows is big.",
+            "Surf the big waves.",
+            "I lost my purse.",
+            "Draw a perfect circle.",
+            "Saturday is my favorite day.",
+            "Open the curtain please.",
+            "Eat a burger for lunch.",
+            "The fire will burn the wood.",
+            "She is a kind girl.",
+            "The bird can fly high."
+        ];
+
+        const GAP_FILL_DATA = [
+            { prompt: "b__d", answer: "ir" },
+            { prompt: "g__l", answer: "ir" },
+            { prompt: "sh__t", answer: "ir" },
+            { prompt: "sk__t", answer: "ir" },
+            { prompt: "f__st", answer: "ir" },
+            { prompt: "th__d", answer: "ir" },
+            { prompt: "t__n", answer: "ur" },
+            { prompt: "b__n", answer: "ur" },
+            { prompt: "h__t", answer: "ur" },
+            { prompt: "n__se", answer: "ur" },
+            { prompt: "p__se", answer: "ur" },
+            { prompt: "t__tle", answer: "ur" },
+            { prompt: "h__", answer: "er" },
+            { prompt: "t__m", answer: "er" },
+            { prompt: "f__n", answer: "er" },
+            { prompt: "p__son", answer: "er" },
+        ];
+
+        const QUICK_CHECK_DATA = [
+            { word: "bird", type: "ir" },
+            { word: "turn", type: "ur" },
+            { word: "her", type: "er" },
+            { word: "hurt", type: "ur" },
+            { word: "first", type: "ir" },
+            { word: "term", type: "er" },
+            { word: "girl", type: "ir" },
+            { word: "nurse", type: "ur" },
+            { word: "person", type: "er" },
+            { word: "shirt", type: "ir" },
+            { word: "purple", type: "ur" },
+            { word: "fern", type: "er" },
+        ];
+
+        const DICTATION_DATA = [
+            "bird", "girl", "turn", "hurt", "her", "term", "shirt", "nurse", "first", "purple"
+        ];
+
+        const MINI_TEST_STORY = {
+            title: "The Nervous Bird",
+            text: "A small bird named Bert was nervous. It was his first day at flying school. He put on his purple shirt and flew to the big fern. He met a turtle named Kurt. Kurt said, 'Don't be nervous, Bert. You are a perfect flyer.' Bert smiled and did a turn in the air. He did not get hurt. He was happy.",
+            questions: [
+                { q: "Who was nervous?", a: "Bert the bird" },
+                { q: "What did Bert wear?", a: "A purple shirt" },
+                { q: "Who did Bert meet?", a: "Kurt the turtle" },
+                { q: "What did Kurt say?", a: "You are a perfect flyer" },
+                { q: "Did Bert get hurt?", a: "No" },
+            ]
+        };
+
+        const MINI_TEST_TRUE_FALSE = [
+            { q: "Bert is a green turtle.", a: false },
+            { q: "Bert wore a purple shirt.", a: true },
+            { q: "It was the third day of school.", a: false },
+            { q: "Kurt was kind to Bert.", a: true },
+            { q: "Bert hurt his wing.", a: false },
+        ];
+
+        const MINI_TEST_PHONICS_TASKS = [
+            { q: "Do 'bird' and 'turn' have the same vowel sound?", a: true },
+            { q: "Is the 'er' in 'teacher' stressed?", a: false },
+            { q: "Does 'hurt' rhyme with 'shirt'?", a: true },
+            { q: "Is 'fern' spelled with 'ur'?", a: false },
+            { q: "Do we say /ɜː/ in 'purple'?", a: true },
+        ];
+
+        // --- Components ---
+
+        const Button = ({ children, onClick, variant = 'primary', className = '', disabled = false }) => {
+            const baseStyle = "px-4 py-2 rounded-xl font-semibold transition-all duration-200 flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 disabled:pointer-events-none";
+            const variants = {
+                primary: "bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-900/20",
+                secondary: "bg-slate-700 hover:bg-slate-600 text-slate-100 border border-slate-600",
+                outline: "border-2 border-indigo-500/30 text-indigo-300 hover:bg-indigo-500/10",
+                ghost: "hover:bg-slate-800 text-slate-400 hover:text-slate-200",
+                success: "bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-900/20",
+                danger: "bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/20",
+            };
+            
+            return (
+                <button onClick={onClick} className={`${baseStyle} ${variants[variant]} ${className}`} disabled={disabled}>
+                {children}
+                </button>
+            );
+        };
+
+        const Card = ({ children, className = '', title }) => (
+            <div className={`bg-slate-900/50 backdrop-blur-sm border border-slate-800 rounded-2xl p-6 ${className}`}>
+                {title && <h3 className="text-xl font-bold text-slate-100 mb-4 flex items-center gap-2">{title}</h3>}
+                {children}
+            </div>
+        );
+
+        const ProgressBar = ({ current, total }) => (
+            <div className="h-2 bg-slate-800 rounded-full overflow-hidden w-full">
+                <div 
+                    className="h-full bg-indigo-500 transition-all duration-500"
+                    style={{ width: `${(current / total) * 100}%` }}
+                />
+            </div>
+        );
+
+        const useSpeech = () => {
+            const speak = (text) => {
+                if (!('speechSynthesis' in window)) return;
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.rate = 0.9;
+                utterance.pitch = 1;
+                utterance.lang = 'en-GB'; 
+                window.speechSynthesis.speak(utterance);
+            };
+            return { speak };
+        };
+
+        // --- Sections ---
+
+        const WordCard = ({ word, type, speak }) => {
+            const color = type === 'ir' ? 'text-indigo-400' : type === 'ur' ? 'text-purple-400' : 'text-pink-400';
+            const bg = type === 'ir' ? 'bg-indigo-500/10 border-indigo-500/20' : type === 'ur' ? 'bg-purple-500/10 border-purple-500/20' : 'bg-pink-500/10 border-pink-500/20';
+            const parts = word.split(type);
+            
+            return (
+                <button
+                    onClick={() => speak(word)}
+                    className={`flex flex-col items-center justify-center p-6 rounded-2xl border ${bg} transition-all hover:scale-105 active:scale-95 group w-full`}
+                >
+                    <span className="text-2xl md:text-3xl font-bold text-slate-200 mb-2">
+                        {parts[0]}<span className={`${color} underline decoration-2 underline-offset-4`}>{type}</span>{parts[1]}
+                    </span>
+                    <Volume2 className={`w-5 h-5 ${color} opacity-50 group-hover:opacity-100 transition-opacity`} />
+                </button>
+            );
+        };
+
+        const LearnSection = ({ speak }) => {
+            const [filter, setFilter] = useState('all');
+
+            return (
+                <div className="space-y-6 fade-in">
+                    <div className="text-center space-y-4 max-w-2xl mx-auto mb-8">
+                        <h2 className="text-3xl font-bold text-white">The /ɜː/ Sound</h2>
+                        <p className="text-slate-400 text-lg">
+                        When stressed, <span className="text-indigo-400 font-bold">ir</span>, <span className="text-purple-400 font-bold">ur</span>, and <span className="text-pink-400 font-bold">er</span> all make the same sound: <span className="text-white font-mono bg-slate-800 px-2 py-1 rounded">/ɜː/</span>.
+                        </p>
+                    </div>
+
+                    <div className="flex justify-center gap-2 mb-8">
+                        {['all', 'ir', 'ur', 'er'].map(t => (
+                        <Button 
+                            key={t} 
+                            variant={filter === t ? 'primary' : 'secondary'} 
+                            onClick={() => setFilter(t)}
+                            className="capitalize min-w-[80px]"
+                        >
+                            {t}
+                        </Button>
+                        ))}
+                    </div>
+
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                        {(filter === 'all' || filter === 'ir') && WORDS.ir.map(w => <WordCard key={w} word={w} type="ir" speak={speak} />)}
+                        {(filter === 'all' || filter === 'ur') && WORDS.ur.map(w => <WordCard key={w} word={w} type="ur" speak={speak} />)}
+                        {(filter === 'all' || filter === 'er') && WORDS.er.map(w => <WordCard key={w} word={w} type="er" speak={speak} />)}
+                    </div>
+                </div>
+            );
+        };
+
+        const RuleSection = ({ speak }) => {
+            return (
+                <div className="grid md:grid-cols-2 gap-6 fade-in">
+                    <Card title="Stressed Syllables" className="h-full">
+                        <div className="space-y-4">
+                        <div className="p-4 bg-indigo-900/20 rounded-xl border border-indigo-500/30">
+                            <h4 className="text-lg font-bold text-indigo-300 mb-2">Strong Sound /ɜː/</h4>
+                            <p className="text-slate-300 mb-4">When the syllable is <strong className="text-white">stressed</strong> (loud and long), we pronounce it clearly.</p>
+                            <div className="grid grid-cols-2 gap-2">
+                            <Button variant="secondary" onClick={() => speak("term")}>t<span className="text-indigo-400 font-bold">er</span>m</Button>
+                            <Button variant="secondary" onClick={() => speak("person")}>p<span className="text-indigo-400 font-bold">er</span>son</Button>
+                            <Button variant="secondary" onClick={() => speak("perfect")}>p<span className="text-indigo-400 font-bold">er</span>fect</Button>
+                            <Button variant="secondary" onClick={() => speak("service")}>s<span className="text-indigo-400 font-bold">er</span>vice</Button>
+                            </div>
+                        </div>
+                        </div>
+                    </Card>
+
+                    <Card title="Unstressed Syllables (The Schwa)" className="h-full">
+                        <div className="space-y-4">
+                        <div className="p-4 bg-emerald-900/20 rounded-xl border border-emerald-500/30">
+                            <h4 className="text-lg font-bold text-emerald-300 mb-2">Weak Sound /ə/</h4>
+                            <p className="text-slate-300 mb-4">When <strong className="text-white">er</strong> is at the end of a word and <strong className="text-white">unstressed</strong>, it sounds short and weak (like 'uh').</p>
+                            <div className="grid grid-cols-2 gap-2">
+                            {WORDS.unstressed.map(w => (
+                                <Button key={w} variant="secondary" onClick={() => speak(w)}>
+                                {w.slice(0, -2)}<span className="text-emerald-400 font-bold">er</span>
+                                </Button>
+                            ))}
+                            </div>
+                        </div>
+                        </div>
+                    </Card>
+
+                    <Card className="md:col-span-2 bg-gradient-to-r from-slate-900 to-slate-800">
+                        <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+                        <div className="flex-1">
+                            <h3 className="text-2xl font-bold text-white mb-2">Compare the sounds</h3>
+                            <p className="text-slate-400">Listen to the difference between the strong <strong>her</strong> and the weak <strong>moth<span className="text-emerald-400">er</span></strong>.</p>
+                        </div>
+                        <div className="flex gap-4">
+                            <Button variant="primary" className="h-16 w-32 text-lg" onClick={() => speak("her")}>
+                            h<span className="underline">er</span>
+                            <Volume2 className="ml-2 w-5 h-5" />
+                            </Button>
+                            <Button variant="success" className="h-16 w-32 text-lg" onClick={() => speak("mother")}>
+                            moth<span className="underline">er</span>
+                            <Volume2 className="ml-2 w-5 h-5" />
+                            </Button>
+                        </div>
+                        </div>
+                    </Card>
+                </div>
+            );
+        };
+
+        const SortGame = ({ speak }) => {
+            const [items, setItems] = useState([]);
+            const [completed, setCompleted] = useState(false);
+            const [score, setScore] = useState(0);
+
+            useEffect(() => {
+                resetGame();
+            }, []);
+
+            const resetGame = () => {
+                setItems(SORT_DATA.map(i => ({ ...i, status: 'unanswered' })).sort(() => Math.random() - 0.5));
+                setCompleted(false);
+                setScore(0);
+            };
+
+            const handleSort = (category) => {
+                if (completed) return;
+                
+                const currentItem = items.find(i => i.status === 'unanswered');
+                if (!currentItem) return;
+
+                const isCorrect = currentItem.category === category;
+                
+                if (isCorrect) {
+                speak("Correct!");
+                setScore(s => s + 1);
+                } else {
+                speak("Try again");
+                }
+
+                const newItems = items.map(i => 
+                i.word === currentItem.word ? { ...i, status: isCorrect ? 'correct' : 'wrong' } : i
+                );
+                
+                setItems(newItems);
+
+                if (newItems.filter(i => i.status === 'unanswered').length === 0) {
+                setCompleted(true);
+                }
+            };
+
+            const currentItem = items.find(i => i.status === 'unanswered');
+            const progress = items.filter(i => i.status !== 'unanswered').length;
+
+            return (
+                <div className="max-w-2xl mx-auto space-y-8 fade-in">
+                    <div className="flex justify-between items-center text-slate-400">
+                        <span>Progress: {progress} / {items.length}</span>
+                        <span>Score: {score}</span>
+                    </div>
+                    <ProgressBar current={progress} total={items.length} />
+
+                    <div className="min-h-[200px] flex items-center justify-center">
+                        {currentItem ? (
+                            <div className="text-center fade-in" key={currentItem.word}>
+                                <div className="text-6xl font-black text-white mb-6 tracking-wide">{currentItem.word}</div>
+                                <Button variant="ghost" onClick={() => speak(currentItem.word)}><Volume2 className="w-6 h-6" /></Button>
+                            </div>
+                        ) : (
+                            <div className="text-center fade-in">
+                                <h3 className="text-3xl font-bold text-white mb-4">Great Job!</h3>
+                                <p className="text-xl text-slate-400 mb-6">You sorted all the words.</p>
+                                <Button onClick={resetGame} variant="primary" className="mx-auto">Play Again</Button>
+                            </div>
+                        )}
+                    </div>
+
+                    {!completed && (
+                        <div className="grid grid-cols-3 gap-4">
+                        <button 
+                            onClick={() => handleSort('ir')}
+                            className="h-32 rounded-2xl bg-indigo-600/20 border-2 border-indigo-500/50 hover:bg-indigo-600/30 hover:border-indigo-400 transition-all flex flex-col items-center justify-center gap-2 group"
+                        >
+                            <span className="text-4xl font-black text-indigo-300 group-hover:text-white">ir</span>
+                            <span className="text-sm text-indigo-200/50">bird, girl</span>
+                        </button>
+                        <button 
+                            onClick={() => handleSort('ur')}
+                            className="h-32 rounded-2xl bg-purple-600/20 border-2 border-purple-500/50 hover:bg-purple-600/30 hover:border-purple-400 transition-all flex flex-col items-center justify-center gap-2 group"
+                        >
+                            <span className="text-4xl font-black text-purple-300 group-hover:text-white">ur</span>
+                            <span className="text-sm text-purple-200/50">turn, nurse</span>
+                        </button>
+                        <button 
+                            onClick={() => handleSort('er')}
+                            className="h-32 rounded-2xl bg-pink-600/20 border-2 border-pink-500/50 hover:bg-pink-600/30 hover:border-pink-400 transition-all flex flex-col items-center justify-center gap-2 group"
+                        >
+                            <span className="text-4xl font-black text-pink-300 group-hover:text-white">er</span>
+                            <span className="text-sm text-pink-200/50">her, term</span>
+                        </button>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const OddOneOutGame = ({ speak }) => {
+            const [currentIndex, setCurrentIndex] = useState(0);
+            const [selected, setSelected] = useState(null);
+            const [showResult, setShowResult] = useState(false);
+
+            const currentSet = ODD_ONE_OUT_DATA[currentIndex];
+
+            const handleSelect = (word) => {
+                if (showResult) return;
+                setSelected(word);
+                setShowResult(true);
+                if (word === currentSet.answer) {
+                speak("Correct! " + currentSet.reason);
+                } else {
+                speak("Not quite. The answer is " + currentSet.answer);
+                }
+            };
+
+            const next = () => {
+                if (currentIndex < ODD_ONE_OUT_DATA.length - 1) {
+                setCurrentIndex(c => c + 1);
+                setSelected(null);
+                setShowResult(false);
+                } else {
+                setCurrentIndex(0);
+                setSelected(null);
+                setShowResult(false);
+                }
+            };
+
+            return (
+                <div className="max-w-2xl mx-auto fade-in">
+                    <div className="text-center mb-8">
+                        <h3 className="text-2xl font-bold text-white mb-2">Odd One Out</h3>
+                        <p className="text-slate-400">Find the word that has a <strong className="text-indigo-300">different vowel sound</strong>.</p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4 mb-8">
+                        {currentSet.words.map((word) => {
+                        let stateStyle = "bg-slate-800 border-slate-700 hover:bg-slate-700";
+                        if (showResult) {
+                            if (word === currentSet.answer) stateStyle = "bg-emerald-600/20 border-emerald-500 text-emerald-200";
+                            else if (word === selected && word !== currentSet.answer) stateStyle = "bg-rose-600/20 border-rose-500 text-rose-200";
+                            else stateStyle = "bg-slate-800/50 border-slate-800 opacity-50";
+                        }
+
+                        return (
+                            <button
+                            key={word}
+                            onClick={() => handleSelect(word)}
+                            disabled={showResult}
+                            className={`h-24 text-2xl font-bold rounded-xl border-2 transition-all ${stateStyle}`}
+                            >
+                            {word}
+                            </button>
+                        );
+                        })}
+                    </div>
+
+                    {showResult && (
+                        <div className="bg-slate-800/50 rounded-xl p-6 border border-slate-700 text-center fade-in">
+                            <div className="flex items-center justify-center gap-2 mb-4">
+                            {selected === currentSet.answer ? (
+                                <CheckCircle2 className="text-emerald-400 w-8 h-8" />
+                            ) : (
+                                <XCircle className="text-rose-400 w-8 h-8" />
+                            )}
+                            <span className="text-xl font-bold text-white">
+                                {selected === currentSet.answer ? "That's right!" : "Oops!"}
+                            </span>
+                            </div>
+                            <p className="text-slate-300 mb-6">{currentSet.reason}</p>
+                            <Button onClick={next} className="mx-auto w-full md:w-auto">
+                            {currentIndex < ODD_ONE_OUT_DATA.length - 1 ? "Next Question" : "Start Over"} <ArrowRight className="w-4 h-4 ml-2" />
+                            </Button>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const ReadingPractice = ({ speak }) => {
+            return (
+                <div className="max-w-3xl mx-auto space-y-6 fade-in">
+                    <div className="text-center mb-8">
+                        <h3 className="text-2xl font-bold text-white mb-2">Reading Fluency</h3>
+                        <p className="text-slate-400">Read the sentences aloud. Click the speaker to check.</p>
+                    </div>
+
+                    <div className="space-y-4">
+                        {SENTENCES.map((sentence, idx) => (
+                        <div 
+                            key={idx}
+                            className="bg-slate-900/50 border border-slate-800 p-6 rounded-2xl flex items-center justify-between gap-4 group hover:border-indigo-500/30 transition-colors"
+                        >
+                            <p className="text-xl md:text-2xl text-slate-200 leading-relaxed">
+                            {sentence.split(' ').map((word, i) => {
+                                const cleanWord = word.replace(/[^a-zA-Z]/g, '').toLowerCase();
+                                const isTarget = WORDS.ir.includes(cleanWord) || WORDS.ur.includes(cleanWord) || WORDS.er.includes(cleanWord);
+                                return (
+                                <span key={i} className={isTarget ? "text-indigo-300 font-semibold" : ""}>
+                                    {word}{' '}
+                                </span>
+                                );
+                            })}
+                            </p>
+                            <Button variant="ghost" onClick={() => speak(sentence)} className="shrink-0">
+                            <Volume2 className="w-6 h-6 text-slate-500 group-hover:text-indigo-400" />
+                            </Button>
+                        </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        const FillGapsGame = ({ speak }) => {
+            const [answers, setAnswers] = useState({});
+            const [results, setResults] = useState({});
+
+            const checkAll = () => {
+                const newResults = {};
+                GAP_FILL_DATA.forEach((item, idx) => {
+                newResults[idx] = (answers[idx] || "").toLowerCase() === item.answer;
+                });
+                setResults(newResults);
+            };
+
+            const reset = () => {
+                setAnswers({});
+                setResults({});
+            };
+
+            return (
+                <div className="max-w-4xl mx-auto fade-in">
+                    <div className="text-center mb-8">
+                        <h3 className="text-2xl font-bold text-white mb-2">Fill in the Gaps</h3>
+                        <p className="text-slate-400">Type <strong className="text-indigo-300">ir</strong>, <strong className="text-purple-300">ur</strong>, or <strong className="text-pink-300">er</strong>.</p>
+                    </div>
+
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                        {GAP_FILL_DATA.map((item, idx) => (
+                        <div key={idx} className="bg-slate-900/50 border border-slate-800 p-4 rounded-xl flex flex-col items-center gap-3">
+                            <div className="text-2xl font-mono font-bold text-slate-200">
+                            {item.prompt}
+                            </div>
+                            <div className="flex items-center gap-2 w-full">
+                            <input 
+                                type="text" 
+                                maxLength={2}
+                                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-center font-bold text-lg focus:outline-none focus:border-indigo-500 text-white"
+                                value={answers[idx] || ""}
+                                onChange={(e) => setAnswers(prev => ({ ...prev, [idx]: e.target.value }))}
+                            />
+                            {results[idx] !== undefined && (
+                                results[idx] ? <CheckCircle2 className="text-emerald-400 w-6 h-6 shrink-0" /> : <XCircle className="text-rose-400 w-6 h-6 shrink-0" />
+                            )}
+                            </div>
+                        </div>
+                        ))}
+                    </div>
+
+                    <div className="flex justify-center gap-4">
+                        <Button onClick={checkAll} variant="primary">Check Answers</Button>
+                        <Button onClick={reset} variant="secondary">Reset</Button>
+                    </div>
+                </div>
+            );
+        };
+
+        const QuickCheckGame = ({ speak }) => {
+            const [answers, setAnswers] = useState({});
+
+            return (
+                <div className="max-w-3xl mx-auto fade-in">
+                    <div className="text-center mb-8">
+                        <h3 className="text-2xl font-bold text-white mb-2">Quick Check</h3>
+                        <p className="text-slate-400">Listen and choose the correct spelling.</p>
+                    </div>
+
+                    <div className="space-y-3">
+                        {QUICK_CHECK_DATA.map((item) => {
+                        const selected = answers[item.word];
+                        const isCorrect = selected === item.type;
+                        
+                        return (
+                            <div key={item.word} className="bg-slate-900/50 border border-slate-800 p-4 rounded-xl flex items-center justify-between gap-4">
+                            <Button variant="secondary" onClick={() => speak(item.word)} className="shrink-0">
+                                <Volume2 className="w-5 h-5" /> Play
+                            </Button>
+                            
+                            <div className="flex gap-2">
+                                {['ir', 'ur', 'er'].map(type => (
+                                <button
+                                    key={type}
+                                    onClick={() => setAnswers(prev => ({ ...prev, [item.word]: type }))}
+                                    className={`px-4 py-2 rounded-lg font-bold transition-all ${
+                                    selected === type 
+                                        ? (type === item.type ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white')
+                                        : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
+                                    }`}
+                                >
+                                    {type}
+                                </button>
+                                ))}
+                            </div>
+                            
+                            <div className="w-8 flex justify-center">
+                                {selected && (
+                                isCorrect ? <CheckCircle2 className="text-emerald-400 w-6 h-6" /> : <XCircle className="text-rose-400 w-6 h-6" />
+                                )}
+                            </div>
+                            </div>
+                        );
+                        })}
+                    </div>
+                </div>
+            );
+        };
+
+        const MiniTestSection = ({ speak }) => {
+            const [answers, setAnswers] = useState({});
+            const [tfAnswers, setTfAnswers] = useState({});
+            const [phonicsAnswers, setPhonicsAnswers] = useState({});
+
+            return (
+                <div className="max-w-3xl mx-auto space-y-12 fade-in">
+                    <div className="text-center">
+                        <h3 className="text-2xl font-bold text-white mb-2">Mini Test: Reading Comprehension</h3>
+                        <p className="text-slate-400">Read the story and complete the tasks.</p>
+                    </div>
+
+                    <Card className="bg-slate-800/50 border-slate-700">
+                        <div className="flex justify-between items-start mb-4">
+                        <h4 className="text-2xl font-bold text-indigo-300">{MINI_TEST_STORY.title}</h4>
+                        <Button variant="ghost" onClick={() => speak(MINI_TEST_STORY.text)}><Volume2 className="w-5 h-5" /></Button>
+                        </div>
+                        <p className="text-lg leading-relaxed text-slate-200">
+                        {MINI_TEST_STORY.text}
+                        </p>
+                    </Card>
+
+                    {/* Part 1: Questions */}
+                    <div className="space-y-6">
+                        <h4 className="text-xl font-bold text-white border-b border-slate-700 pb-2">Part 1: Answer the Questions</h4>
+                        {MINI_TEST_STORY.questions.map((q, idx) => (
+                        <div key={idx} className="space-y-2">
+                            <label className="block text-lg font-medium text-slate-300">{idx + 1}. {q.q}</label>
+                            <input 
+                            type="text" 
+                            className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-slate-200 focus:outline-none focus:border-indigo-500 transition-colors"
+                            placeholder="Type your answer..."
+                            value={answers[idx] || ""}
+                            onChange={(e) => setAnswers(prev => ({ ...prev, [idx]: e.target.value }))}
+                            />
+                            {answers[idx] && (
+                            <div className="text-sm text-emerald-400 mt-1">
+                                Suggested Answer: {q.a}
+                            </div>
+                            )}
+                        </div>
+                        ))}
+                    </div>
+
+                    {/* Part 2: True or False (Story) */}
+                    <div className="space-y-6">
+                        <h4 className="text-xl font-bold text-white border-b border-slate-700 pb-2">Part 2: True or False?</h4>
+                        <div className="grid gap-4">
+                        {MINI_TEST_TRUE_FALSE.map((item, idx) => {
+                            const userAnswer = tfAnswers[idx];
+                            const isCorrect = userAnswer === item.a;
+                            
+                            return (
+                            <div key={idx} className="bg-slate-900/30 p-4 rounded-xl flex items-center justify-between gap-4">
+                                <span className="text-lg text-slate-200">{item.q}</span>
+                                <div className="flex gap-2">
+                                <button
+                                    onClick={() => setTfAnswers(prev => ({ ...prev, [idx]: true }))}
+                                    className={`px-4 py-2 rounded-lg font-bold transition-all ${
+                                    userAnswer === true 
+                                        ? (item.a === true ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white')
+                                        : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
+                                    }`}
+                                >
+                                    True
+                                </button>
+                                <button
+                                    onClick={() => setTfAnswers(prev => ({ ...prev, [idx]: false }))}
+                                    className={`px-4 py-2 rounded-lg font-bold transition-all ${
+                                    userAnswer === false 
+                                        ? (item.a === false ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white')
+                                        : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
+                                    }`}
+                                >
+                                    False
+                                </button>
+                                {userAnswer !== undefined && userAnswer !== null && (
+                                    <div className="w-8 flex items-center justify-center">
+                                    {isCorrect ? <CheckCircle2 className="text-emerald-400 w-6 h-6" /> : <XCircle className="text-rose-400 w-6 h-6" />}
+                                    </div>
+                                )}
+                                </div>
+                            </div>
+                            );
+                        })}
+                        </div>
+                    </div>
+
+                    {/* Part 3: Phonics Challenge */}
+                    <div className="space-y-6">
+                        <h4 className="text-xl font-bold text-white border-b border-slate-700 pb-2">Part 3: Phonics Challenge</h4>
+                        <div className="grid gap-4">
+                        {MINI_TEST_PHONICS_TASKS.map((item, idx) => {
+                            const userAnswer = phonicsAnswers[idx];
+                            const isCorrect = userAnswer === item.a;
+                            
+                            return (
+                            <div key={idx} className="bg-slate-900/30 p-4 rounded-xl flex items-center justify-between gap-4">
+                                <span className="text-lg text-slate-200">{item.q}</span>
+                                <div className="flex gap-2">
+                                <button
+                                    onClick={() => setPhonicsAnswers(prev => ({ ...prev, [idx]: true }))}
+                                    className={`px-4 py-2 rounded-lg font-bold transition-all ${
+                                    userAnswer === true 
+                                        ? (item.a === true ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white')
+                                        : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
+                                    }`}
+                                >
+                                    Yes
+                                </button>
+                                <button
+                                    onClick={() => setPhonicsAnswers(prev => ({ ...prev, [idx]: false }))}
+                                    className={`px-4 py-2 rounded-lg font-bold transition-all ${
+                                    userAnswer === false 
+                                        ? (item.a === false ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white')
+                                        : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
+                                    }`}
+                                >
+                                    No
+                                </button>
+                                {userAnswer !== undefined && userAnswer !== null && (
+                                    <div className="w-8 flex items-center justify-center">
+                                    {isCorrect ? <CheckCircle2 className="text-emerald-400 w-6 h-6" /> : <XCircle className="text-rose-400 w-6 h-6" />}
+                                    </div>
+                                )}
+                                </div>
+                            </div>
+                            );
+                        })}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const DictationGame = ({ speak }) => {
+            const [answers, setAnswers] = useState({});
+            const [results, setResults] = useState({});
+
+            const check = () => {
+                const newResults = {};
+                DICTATION_DATA.forEach((word, idx) => {
+                newResults[idx] = (answers[idx] || "").trim().toLowerCase() === word.toLowerCase();
+                });
+                setResults(newResults);
+            };
+
+            return (
+                <div className="max-w-2xl mx-auto fade-in">
+                    <div className="text-center mb-8">
+                        <h3 className="text-2xl font-bold text-white mb-2">Dictation</h3>
+                        <p className="text-slate-400">Listen to the word and type it.</p>
+                    </div>
+
+                    <div className="grid gap-4 mb-8">
+                        {DICTATION_DATA.map((word, idx) => (
+                        <div key={idx} className="bg-slate-900/50 border border-slate-800 p-4 rounded-xl flex items-center gap-4">
+                            <span className="font-mono text-slate-500 w-8">#{idx + 1}</span>
+                            <Button variant="secondary" onClick={() => speak(word)}>
+                            <Volume2 className="w-5 h-5" />
+                            </Button>
+                            <input 
+                            type="text" 
+                            className="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-4 py-2 text-slate-200 focus:outline-none focus:border-indigo-500"
+                            placeholder="Type word..."
+                            value={answers[idx] || ""}
+                            onChange={(e) => setAnswers(prev => ({ ...prev, [idx]: e.target.value }))}
+                            />
+                            {results[idx] !== undefined && (
+                            results[idx] ? <CheckCircle2 className="text-emerald-400 w-6 h-6" /> : <XCircle className="text-rose-400 w-6 h-6" />
+                            )}
+                        </div>
+                        ))}
+                    </div>
+
+                    <div className="flex justify-center">
+                        <Button onClick={check} variant="primary" className="w-full md:w-auto">Check Spelling</Button>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- Main App ---
+
+        function App() {
+            const [activeTab, setActiveTab] = useState('learn');
+            const { speak } = useSpeech();
+
+            const renderContent = () => {
+                switch (activeTab) {
+                case 'learn': return <LearnSection speak={speak} />;
+                case 'rule': return <RuleSection speak={speak} />;
+                case 'sort': return <SortGame speak={speak} />;
+                case 'odd': return <OddOneOutGame speak={speak} />;
+                case 'gaps': return <FillGapsGame speak={speak} />;
+                case 'quick': return <QuickCheckGame speak={speak} />;
+                case 'read': return <ReadingPractice speak={speak} />;
+                case 'mini': return <MiniTestSection speak={speak} />;
+                case 'dict': return <DictationGame speak={speak} />;
+                default: return <LearnSection speak={speak} />;
+                }
+            };
+
+            return (
+                <div className="min-h-screen bg-slate-950 text-slate-200 font-sans selection:bg-indigo-500/30">
+                    <div className="max-w-7xl mx-auto p-4 md:p-6 lg:p-8">
+                        {/* Header */}
+                        <header className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                            <h1 className="text-4xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-purple-400 tracking-tight mb-2">
+                            Phonics Master
+                            </h1>
+                            <p className="text-slate-400 text-lg">Mastering <span className="font-bold text-indigo-300">ir</span>, <span className="font-bold text-purple-300">ur</span>, and <span className="font-bold text-pink-300">er</span></p>
+                        </div>
+                        </header>
+
+                        {/* Navigation */}
+                        <div className="mb-8 overflow-x-auto pb-2 no-scrollbar">
+                        <div className="flex gap-2 min-w-max">
+                            {[
+                            { id: 'learn', icon: BookOpen, label: 'Learn' },
+                            { id: 'rule', icon: GraduationCap, label: 'Rules' },
+                            { id: 'sort', icon: Layers, label: 'Sort (20)' },
+                            { id: 'odd', icon: Brain, label: 'Odd One (20)' },
+                            { id: 'gaps', icon: Edit3, label: 'Fill Gaps' },
+                            { id: 'quick', icon: CheckCircle2, label: 'Quick Check' },
+                            { id: 'read', icon: Music, label: 'Read (30)' },
+                            { id: 'mini', icon: FileText, label: 'Mini Test' },
+                            { id: 'dict', icon: Mic, label: 'Dictation' },
+                            ].map((tab) => (
+                            <button
+                                key={tab.id}
+                                onClick={() => setActiveTab(tab.id)}
+                                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
+                                activeTab === tab.id 
+                                    ? 'bg-indigo-600 text-white shadow-md' 
+                                    : 'bg-slate-900/50 text-slate-400 hover:text-slate-200 hover:bg-slate-800 border border-slate-800'
+                                }`}
+                            >
+                                <tab.icon className="w-4 h-4" />
+                                {tab.label}
+                            </button>
+                            ))}
+                        </div>
+                        </div>
+
+                        {/* Main Content */}
+                        <main className="min-h-[600px]">
+                            {renderContent()}
+                        </main>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
